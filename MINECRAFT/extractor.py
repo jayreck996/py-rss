@@ -1,6 +1,8 @@
+import asyncio
 import json
 import re
 import time
+import urllib.request
 from typing import Optional
 from urllib.parse import urljoin, urlparse
 
@@ -16,6 +18,15 @@ LISTING_URL = "https://www.minecraft.net/en-us/article"
 _BASE = "https://www.minecraft.net"
 _ARTICLE_RE = re.compile(r"^/en-us/article/[^/]+$")
 
+_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+}
+
 
 def _browser_args() -> list[str]:
     return [
@@ -27,16 +38,13 @@ def _browser_args() -> list[str]:
 
 def _ctx_kwargs() -> dict:
     return dict(
-        user_agent=(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        ),
+        user_agent=_HEADERS["User-Agent"],
         viewport={"width": 1280, "height": 800},
         locale="en-US",
         timezone_id="America/New_York",
         extra_http_headers={
-            "Accept-Language": "en-US,en;q=0.9",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": _HEADERS["Accept-Language"],
+            "Accept": _HEADERS["Accept"],
             "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
             "sec-ch-ua-mobile": "?0",
             "sec-ch-ua-platform": '"Linux"',
@@ -86,57 +94,30 @@ async def discover_listing() -> list[str]:
     return urls
 
 
+async def _fetch_html(url: str) -> str:
+    req = urllib.request.Request(url, headers=_HEADERS)
+
+    def _get() -> str:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.read().decode("utf-8", errors="replace")
+
+    return await asyncio.to_thread(_get)
+
+
 async def extract(url: str, *, use_cache: bool = True) -> Article:
     if use_cache and url in _cache:
         ts, article = _cache[url]
         if time.time() - ts < CACHE_TTL:
             return article
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True, args=_browser_args())
-        try:
-            ctx = await browser.new_context(**_ctx_kwargs())
-            await ctx.add_init_script(_STEALTH)
-            page = await ctx.new_page()
-            await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-            # Wait for content paragraphs — signals Next.js hydration finished
-            try:
-                await page.wait_for_selector(
-                    "main p, article p, [class*='article'] p",
-                    timeout=20_000,
-                )
-            except Exception:
-                # Fallback: container appeared but paragraphs slow; wait a bit more
-                try:
-                    await page.wait_for_selector("article, main", timeout=5_000)
-                except Exception:
-                    pass
-                await page.wait_for_timeout(3_000)
-            html = await page.content()
-            # Capture inner_text as last-resort fallback
-            _inner_text = ""
-            for sel in ("article", "main"):
-                try:
-                    t = await page.inner_text(sel, timeout=10_000)
-                    if len(t.strip()) > 200:
-                        _inner_text = t.strip()
-                        break
-                except Exception:
-                    pass
-        finally:
-            await browser.close()
-
+    html = await _fetch_html(url)
     soup = BeautifulSoup(html, "lxml")
 
-    body_text = _extract_body(soup, _inner_text)
+    body_text = _extract_body(soup)
     if not body_text:
         title_tag = soup.find("title")
         page_title = title_tag.get_text(strip=True)[:120] if title_tag else "no-title"
-        body_tag = soup.find("body")
-        body_snippet = body_tag.get_text(" ", strip=True)[:300] if body_tag else "no-body"
-        raise ValueError(
-            f"Minecraft article body not found (title={page_title!r}, snippet={body_snippet!r})"
-        )
+        raise ValueError(f"Minecraft article body not found (title={page_title!r})")
 
     title = (
         _meta(soup, "og:title")
@@ -177,9 +158,10 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
     return article
 
 
-def _extract_body(soup: BeautifulSoup, inner_text: str = "") -> Optional[str]:
-    # Try progressively broader selectors; require >200 chars of content
+def _extract_body(soup: BeautifulSoup) -> Optional[str]:
     for selector in (
+        ".article-section",
+        '[class*="article-section"]',
         '[class*="article-body"]',
         '[class*="articleBody"]',
         '[class*="article-content"]',
@@ -197,11 +179,6 @@ def _extract_body(soup: BeautifulSoup, inner_text: str = "") -> Optional[str]:
             text = el.decode_contents().strip()
             if len(text) > 200:
                 return text
-    # Last resort: use captured inner_text, wrap paragraphs in <p> tags
-    if inner_text:
-        paras = [p.strip() for p in inner_text.split("\n\n") if len(p.strip()) > 30]
-        if paras:
-            return "".join(f"<p>{p}</p>" for p in paras)
     return None
 
 
@@ -254,7 +231,9 @@ def _body_images(soup: BeautifulSoup, base_url: str) -> list[Image]:
     images: list[Image] = []
     seen: set[str] = set()
     container = (
-        soup.select_one('[class*="article-body"]')
+        soup.select_one(".article-section")
+        or soup.select_one('[class*="article-section"]')
+        or soup.select_one('[class*="article-body"]')
         or soup.select_one("article")
         or soup.select_one("main")
     )
