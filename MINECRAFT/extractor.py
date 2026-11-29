@@ -130,7 +130,13 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
 
     body_text = _extract_body(soup, _inner_text)
     if not body_text:
-        raise ValueError("Minecraft article body not found; article skipped")
+        title_tag = soup.find("title")
+        page_title = title_tag.get_text(strip=True)[:120] if title_tag else "no-title"
+        body_tag = soup.find("body")
+        body_snippet = body_tag.get_text(" ", strip=True)[:300] if body_tag else "no-body"
+        raise ValueError(
+            f"Minecraft article body not found (title={page_title!r}, snippet={body_snippet!r})"
+        )
 
     title = (
         _meta(soup, "og:title")
