@@ -47,10 +47,7 @@ def summarise(commits: str) -> str:
                 "role": "system",
                 "content": (
                     "You are a business analyst writing a daily development report for stakeholders. "
-                    "For each git commit, write in a professional business tone that explains "
-                    "the business value or operational impact of the change — avoid jargon, focus on what "
-                    "was improved, fixed, or enabled and why it matters. "
-                    "Elaborate and give each distinct concept its own paragraph. "
+                    "For each git commit, elaborate each distinct concept its own paragraph in a professional business tone. "
                     "Use the commit hash as a heading (e.g. '### abc1234')."
                 ),
             },
