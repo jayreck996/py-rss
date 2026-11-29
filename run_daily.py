@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 
 from ANTHROPIC.claude import CATEGORY_API, is_article_url, listing_resources
 from COINBASE.extractor import discover_listing as coinbase_discover_listing
+from MINECRAFT.extractor import discover_listing as minecraft_discover_listing
 from NINTENDO.extractor import discover_listing as nintendo_discover_listing
 
 DATA_DIR = Path("data")
@@ -432,6 +433,44 @@ async def _step1_nintendo_playwright(source: str, meta: dict, data_dir: Path, te
     _cleanup_old_data(data_dir, meta["window_days"])
 
 
+async def _step1_minecraft_playwright(source: str, meta: dict, data_dir: Path, test_version: int | None) -> None:
+    from MINECRAFT.extractor import extract
+
+    if data_dir.exists():
+        shutil.rmtree(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"\n[{source}] Discovering from: {meta['listing_url']}")
+    found = await minecraft_discover_listing()
+    print(f"[{source}] Found {len(found)} links")
+
+    today = date.today().isoformat()
+    out_dir = data_dir / today
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for url in found:
+        print(f"[{source}]   -> {url}")
+        try:
+            article = await extract(url, use_cache=False)
+            if not article.published_at:
+                article.published_at = date.today().isoformat()
+            try:
+                pub_date = date.fromisoformat(article.published_at[:10])
+                if pub_date < date.today() - timedelta(days=meta["window_days"]):
+                    print(f"[{source}]     Skipped (older than {meta['window_days']} days)")
+                    continue
+            except ValueError:
+                pass
+            slug = url_to_slug(url)
+            dest = out_dir / f"{slug}.json"
+            dest.write_text(article.model_dump_json(indent=2), encoding="utf-8")
+            print(f"[{source}]     Saved: {dest.name}")
+        except Exception as exc:
+            print(f"[{source}]     ERROR: {exc}", file=sys.stderr)
+
+    _cleanup_old_data(data_dir, meta["window_days"])
+
+
 async def _step1_binance_api(source: str, meta: dict, data_dir: Path, test_version: int | None) -> None:
     from binance.extractor import fetch_articles
 
@@ -491,6 +530,7 @@ STEP1_REGISTRY = {
     "coinbase_playwright": _step1_coinbase_playwright,
     "nintendo_playwright": _step1_nintendo_playwright,
     "binance_api": _step1_binance_api,
+    "minecraft_playwright": _step1_minecraft_playwright,
 }
 
 STEP2_REGISTRY = {

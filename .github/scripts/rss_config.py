@@ -30,6 +30,7 @@ def validate_relative_path(value: str, prefix: str, label: str) -> str:
 
 VALID_STEP1_HANDLERS = {
     "anthropic_api", "openai_rss", "coinbase_playwright", "nintendo_playwright", "binance_api",
+    "minecraft_playwright",
 }
 VALID_STEP2_HANDLERS = {"generate_rss"}
 

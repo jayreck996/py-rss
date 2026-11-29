@@ -71,7 +71,8 @@ jobs:
             "$OPENAI_FEED_PATH" \
             "$COINBASE_FEED_PATH" \
             "$NINTENDO_FEED_PATH" \
-            "$BINANCE_FEED_PATH"
+            "$BINANCE_FEED_PATH" \
+            "$MINECRAFT_FEED_PATH"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -87,6 +88,9 @@ jobs:
           cp "$NINTENDO_FEED_PATH" "_site/$NINTENDO_PAGES_NAME"
           if [ -f "$BINANCE_FEED_PATH" ]; then
             cp "$BINANCE_FEED_PATH" "_site/$BINANCE_PAGES_NAME"
+          fi
+          if [ -f "$MINECRAFT_FEED_PATH" ]; then
+            cp "$MINECRAFT_FEED_PATH" "_site/$MINECRAFT_PAGES_NAME"
           fi
           touch _site/.nojekyll
 
