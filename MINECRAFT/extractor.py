@@ -99,20 +99,25 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
             await ctx.add_init_script(_STEALTH)
             page = await ctx.new_page()
             await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-            # Wait for article body — minecraft.net is Next.js so give it time to hydrate
+            # Wait for content paragraphs — signals Next.js hydration finished
             try:
                 await page.wait_for_selector(
-                    "article, [class*='article-body'], [class*='articleBody'], main",
-                    timeout=10_000,
+                    "main p, article p, [class*='article'] p",
+                    timeout=20_000,
                 )
             except Exception:
-                pass
+                # Fallback: container appeared but paragraphs slow; wait a bit more
+                try:
+                    await page.wait_for_selector("article, main", timeout=5_000)
+                except Exception:
+                    pass
+                await page.wait_for_timeout(3_000)
             html = await page.content()
             # Capture inner_text as last-resort fallback
             _inner_text = ""
             for sel in ("article", "main"):
                 try:
-                    t = await page.inner_text(sel, timeout=3_000)
+                    t = await page.inner_text(sel, timeout=10_000)
                     if len(t.strip()) > 200:
                         _inner_text = t.strip()
                         break
