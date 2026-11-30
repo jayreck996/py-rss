@@ -93,32 +93,7 @@ jobs:
             cp "$MINECRAFT_FEED_PATH" "_site/$MINECRAFT_PAGES_NAME"
           fi
           touch _site/.nojekyll
-          cat > _site/index.html <<'HTML'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>py-rss feeds</title>
-  <link rel="alternate" type="application/rss+xml" title="Claude Articles" href="https://jayreck996.github.io/py-rss/anthropic.xml">
-  <link rel="alternate" type="application/rss+xml" title="OpenAI News" href="https://jayreck996.github.io/py-rss/openai.xml">
-  <link rel="alternate" type="application/rss+xml" title="Coinbase Blog" href="https://jayreck996.github.io/py-rss/coinbase.xml">
-  <link rel="alternate" type="application/rss+xml" title="Nintendo AU News" href="https://jayreck996.github.io/py-rss/nintendo.xml">
-  <link rel="alternate" type="application/rss+xml" title="Binance Blog" href="https://jayreck996.github.io/py-rss/binance.xml">
-  <link rel="alternate" type="application/rss+xml" title="Minecraft News" href="https://jayreck996.github.io/py-rss/minecraft.xml">
-  <style>body{font-family:sans-serif;max-width:600px;margin:40px auto;padding:0 20px}a{display:block;margin:8px 0}</style>
-</head>
-<body>
-  <h1>py-rss</h1>
-  <p>RSS feeds updated daily.</p>
-  <a href="anthropic.xml">Claude Articles (Anthropic)</a>
-  <a href="openai.xml">OpenAI News</a>
-  <a href="coinbase.xml">Coinbase Blog</a>
-  <a href="nintendo.xml">Nintendo AU News</a>
-  <a href="binance.xml">Binance Blog</a>
-  <a href="minecraft.xml">Minecraft News</a>
-</body>
-</html>
-HTML
+          cp .github/assets/index.html _site/index.html
 
       - name: Upload feed artifact
         id: upload
