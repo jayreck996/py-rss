@@ -170,3 +170,28 @@ HTML
           done
           echo "::error::Pages deployment did not complete (last status: $status)"
           exit 1
+
+      - name: Validate Pages deployment
+        env:
+          BASE_URL: https://jayreck996.github.io/py-rss
+        run: |
+          urls=(
+            "$BASE_URL/"
+            "$BASE_URL/$ANTHROPIC_PAGES_NAME"
+            "$BASE_URL/$OPENAI_PAGES_NAME"
+            "$BASE_URL/$COINBASE_PAGES_NAME"
+            "$BASE_URL/$NINTENDO_PAGES_NAME"
+            "$BASE_URL/$BINANCE_PAGES_NAME"
+            "$BASE_URL/$MINECRAFT_PAGES_NAME"
+          )
+          failed=0
+          for url in "${urls[@]}"; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" "$url")
+            if [[ "$status" == "200" ]]; then
+              echo "OK $url"
+            else
+              echo "::error::$url returned HTTP $status"
+              failed=1
+            fi
+          done
+          exit $failed
