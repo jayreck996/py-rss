@@ -34,15 +34,13 @@ for attempt in 1 2 3 4 5; do
     echo "::error::XML/main history changed. Rerun from the current branch tip."
     exit 1
   fi
-  if ! git -C "$repo" diff --quiet "$base" "$upstream" -- "${relative_paths[@]}"; then
-    echo "::error::XML/main changed a feed being published. Rerun from the current branch tip."
-    exit 1
-  fi
   if [[ "$attempt" == 5 ]]; then
     break
   fi
+  # Use -X theirs so concurrent feed pushes don't block — our freshly fetched
+  # data wins any file-level conflict.
   git -C "$repo" -c user.name='github-actions[bot]' \
-    -c user.email='github-actions[bot]@users.noreply.github.com' rebase "$upstream"
+    -c user.email='github-actions[bot]@users.noreply.github.com' rebase -X theirs "$upstream"
   sleep "$attempt"
 done
 
