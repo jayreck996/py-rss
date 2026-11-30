@@ -2,7 +2,7 @@ name: Daily Aggregated Fetch
 
 on:
   schedule:
-    - cron: "30 9 * * *"  # 09:30 UTC (targets ~06:30 NZDT after GitHub delay)
+    - cron: "30 21 * * *"  # 21:30 UTC (targets ~18:30 NZDT after GitHub delay)
   workflow_dispatch:
     inputs:
       publish_existing:
