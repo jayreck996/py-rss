@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
+from zoneinfo import ZoneInfo
 import html as html_module
 from xml.etree.ElementTree import Element, SubElement, tostring
 from xml.dom.minidom import parseString
@@ -28,6 +29,12 @@ from MINECRAFT.extractor import discover_listing as minecraft_discover_listing
 from NINTENDO.extractor import discover_listing as nintendo_discover_listing
 
 DATA_DIR = Path("data")
+_NZ_TZ = ZoneInfo("Pacific/Auckland")
+
+
+def _today_nz() -> str:
+    """Return today's date in NZ time so fallback pubDates are correct for NZ readers."""
+    return datetime.now(tz=_NZ_TZ).date().isoformat()
 
 
 def configured_feed_path(source: str) -> Path:
@@ -120,6 +127,9 @@ def _add_items(channel: Element, articles: list[dict]) -> None:
         if a.get("published_at"):
             try:
                 dt = datetime.fromisoformat(a["published_at"].replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    # bare date — treat as noon NZ time so Feedly shows the correct local day
+                    dt = dt.replace(hour=12, tzinfo=_NZ_TZ)
                 SubElement(item, "pubDate").text = format_datetime(dt)
             except Exception:
                 pass
@@ -275,7 +285,7 @@ async def _step1_anthropic_api(source: str, meta: dict, data_dir: Path, test_ver
     urls = await _discover_anthropic(meta["listing_url"], meta["window_days"])
     print(f"[{source}] Found {len(urls)} links")
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -284,7 +294,7 @@ async def _step1_anthropic_api(source: str, meta: dict, data_dir: Path, test_ver
         try:
             article = await extract(url, use_cache=False)
             if not article.published_at:
-                article.published_at = date.today().isoformat()
+                article.published_at = _today_nz()
             try:
                 pub_date = date.fromisoformat(article.published_at[:10])
                 if pub_date < date.today() - timedelta(days=meta["window_days"]):
@@ -316,7 +326,7 @@ async def _step1_openai_rss(source: str, meta: dict, data_dir: Path, test_versio
     rss_titles = {url: title for url, _, title in found}
     urls = list(dict.fromkeys(url for url, _, _ in found))
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -331,7 +341,7 @@ async def _step1_openai_rss(source: str, meta: dict, data_dir: Path, test_versio
             )
             if blocked:
                 fallback_title = rss_titles.get(url) or urlparse(url).path.split("/")[-1].replace("-", " ").title()
-                fallback_pub = rss_dates.get(url) or date.today().isoformat()
+                fallback_pub = rss_dates.get(url) or _today_nz()
                 slug = url_to_slug(url)
                 dest = out_dir / f"{slug}.json"
                 dest.write_text(json.dumps({"url": url, "source": "openai", "title": fallback_title, "published_at": fallback_pub, "body_text": None}, indent=2), encoding="utf-8")
@@ -368,7 +378,7 @@ async def _step1_coinbase_playwright(source: str, meta: dict, data_dir: Path, te
     found = await coinbase_discover_listing()
     print(f"[{source}] Found {len(found)} links")
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -377,7 +387,7 @@ async def _step1_coinbase_playwright(source: str, meta: dict, data_dir: Path, te
         try:
             article = await extract(url, use_cache=False)
             if not article.published_at:
-                article.published_at = date.today().isoformat()
+                article.published_at = _today_nz()
             try:
                 pub_date = date.fromisoformat(article.published_at[:10])
                 if pub_date < date.today() - timedelta(days=meta["window_days"]):
@@ -406,7 +416,7 @@ async def _step1_nintendo_playwright(source: str, meta: dict, data_dir: Path, te
     found = await nintendo_discover_listing()
     print(f"[{source}] Found {len(found)} links")
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -415,7 +425,7 @@ async def _step1_nintendo_playwright(source: str, meta: dict, data_dir: Path, te
         try:
             article = await extract(url, use_cache=False)
             if not article.published_at:
-                article.published_at = date.today().isoformat()
+                article.published_at = _today_nz()
             try:
                 pub_date = date.fromisoformat(article.published_at[:10])
                 if pub_date < date.today() - timedelta(days=meta["window_days"]):
@@ -444,7 +454,7 @@ async def _step1_minecraft_playwright(source: str, meta: dict, data_dir: Path, t
     found = await minecraft_discover_listing()
     print(f"[{source}] Found {len(found)} links")
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -453,7 +463,7 @@ async def _step1_minecraft_playwright(source: str, meta: dict, data_dir: Path, t
         try:
             article = await extract(url, use_cache=False)
             if not article.published_at:
-                article.published_at = date.today().isoformat()
+                article.published_at = _today_nz()
             try:
                 pub_date = date.fromisoformat(article.published_at[:10])
                 if pub_date < date.today() - timedelta(days=meta["window_days"]):
@@ -484,7 +494,7 @@ async def _step1_binance_api(source: str, meta: dict, data_dir: Path, test_versi
     articles = [a for a in articles if date.fromisoformat(a["published_at"][:10]) >= cutoff]
     articles.sort(key=lambda a: a["published_at"], reverse=True)
 
-    today = date.today().isoformat()
+    today = _today_nz()
     out_dir = data_dir / today
     out_dir.mkdir(parents=True, exist_ok=True)
     for article in articles:
