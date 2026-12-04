@@ -28,10 +28,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Mint feed repository installation token
+        id: feed_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.DATA_APP_ID }}
+          private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: YML,XML
+          permission-contents: write
+
       - name: Check out feed configuration and XML
         uses: ./.github/actions/checkout-feeds
         with:
-          token: ${{ secrets.XML_PAT }}
+          token: ${{ steps.feed_token.outputs.token }}
 
       - uses: actions/setup-python@v5
         if: inputs.publish_existing != true
