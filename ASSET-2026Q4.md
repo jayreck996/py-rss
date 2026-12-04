@@ -9,6 +9,19 @@ REQUIRED FORMAT FOR EACH ASSET ENTRY:
 
 ## ASSET:{NAME OF ENVIRONMENT} {YYYY-MM-DD HH:MM} → {CONTENT}
 
+## ASSET:py-rss 2026-12-04 → Dedicated GitHub App replaces XML_PAT in production
+
+Created a dedicated py-rss GitHub App with App ID 6051375 and Client ID Iv23liJLLwndKVwKsEln. Installed it on YML and XML with Contents read/write permission. Configured the Actions variable DATA_APP_ID and encrypted Actions secret DATA_APP_PRIVATE_KEY.
+
+The daily aggregated workflow now mints a short-lived installation token using actions/create-github-app-token pinned to fee1f7d63c2ff003460e3d139729b119787bc349. The shared checkout-feeds action receives that token to read YML configuration and check out XML for feed updates. Production migration commit 3b32687 was pushed to main. Removed the replaced XML_PAT repository secret entry after publishing.
+
+Verified successful installation token creation, YML reads, and XML reads plus temporary branch creation/deletion. Revoked the verification token afterward. Workflow changes passed whitespace checks. A full daily application run has not been verified after cutover.
+
+During publishing, upstream had removed the six individual fetch workflows. Resolved the rebase by preserving those removals and applying the authentication migration to the remaining daily workflow.
+
+Browser OAuth sign-in, a Worker API, and public-page write controls have not been implemented for py-rss. Public feeds continue through the existing Pages publishing path. Removing XML_PAT from repository secrets does not revoke the underlying personal token. App private key downloads remain in Windows Downloads, including a recovered PEM copied from an unfinished download. Two key pairs were generated during download recovery.
+
+
 ## ASSET:py-rss 2026-11-24 → workflow submodule fix and full daily test pass
 
 **Fixed `git submodule update --init` being blocked by `update = none` in `.gitmodules`.**
