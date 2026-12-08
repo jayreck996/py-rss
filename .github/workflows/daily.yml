@@ -2,7 +2,7 @@ name: Daily Aggregated Fetch
 
 on:
   schedule:
-    - cron: "0 0 * * 0"
+    - cron: "0 0,12 * * *"
       timezone: Pacific/Auckland
   workflow_dispatch:
     inputs:
