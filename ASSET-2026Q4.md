@@ -9,6 +9,26 @@ REQUIRED FORMAT FOR EACH ASSET ENTRY:
 
 ## ASSET:{NAME OF ENVIRONMENT} {YYYY-MM-DD HH:MM} → {CONTENT}
 
+## ASSET:py-rss 2026-12-08 → Architecture audit: py-rss vs py-post credential and runtime model
+
+py-rss and py-post share the same CI credential pattern — GitHub App installation
+tokens minted per workflow run — but py-rss has no runtime user layer because its
+data model never required one.
+
+py-rss is a pure pipeline: Actions fetches from public sources (Anthropic, OpenAI,
+Coinbase, Nintendo), commits XML files, and GitHub Pages serves them publicly.
+The GitHub App covers only the CI write path to YML and XML. No Worker, no OAuth,
+no session storage — the output is public by design so there is nothing to gate.
+
+py-post added a Cloudflare Worker and GitHub OAuth after a token exposure incident
+(2026-12-03) revealed the risk of embedding credentials in public Pages config.
+The Worker enforces a privacy boundary that py-rss never needed because py-rss
+produces public feeds from public inputs.
+
+The architectural implication: py-rss can remain a simple pipeline indefinitely
+provided its data sources and outputs stay public. Any requirement to gate feed
+access or personalise output would push it toward the py-post model.
+
 ## ASSET:py-rss 2026-12-04 → Dedicated GitHub App replaces XML_PAT in production
 
 Created a dedicated py-rss GitHub App with App ID 6051375 and Client ID Iv23liJLLwndKVwKsEln. Installed it on YML and XML with Contents read/write permission. Configured the Actions variable DATA_APP_ID and encrypted Actions secret DATA_APP_PRIVATE_KEY.
