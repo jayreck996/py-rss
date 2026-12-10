@@ -1,16 +1,25 @@
 import json
 import time
+import urllib.request
 from typing import Optional
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
-from playwright.async_api import async_playwright
 
 from .models import Article, Image
 from .claude import article_author, extract_claude_body
 
 _cache: dict[str, tuple[float, Article]] = {}
 CACHE_TTL = 3600
+
+_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
 
 
 async def extract(url: str, *, use_cache: bool = True) -> Article:
@@ -19,80 +28,24 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
         if time.time() - ts < CACHE_TTL:
             return article
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            args=[
-                "--disable-blink-features=AutomationControlled",
-                "--disable-dev-shm-usage",
-                "--no-sandbox",
-            ],
-        )
-        try:
-            ctx = await browser.new_context(
-                user_agent=(
-                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                ),
-                viewport={"width": 1280, "height": 800},
-                locale="en-US",
-                timezone_id="America/New_York",
-                extra_http_headers={
-                    "Accept-Language": "en-US,en;q=0.9",
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-                    "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
-                    "sec-ch-ua-mobile": "?0",
-                    "sec-ch-ua-platform": '"Linux"',
-                },
-            )
-            await ctx.add_init_script("""
-                Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
-                window.chrome = {
-                    runtime: { onConnect: { addListener: () => {} }, onMessage: { addListener: () => {} } },
-                    loadTimes: function() { return {}; },
-                    csi: function() { return {}; },
-                    app: { isInstalled: false },
-                };
-                const _origPerms = window.navigator.permissions.query.bind(navigator.permissions);
-                window.navigator.permissions.query = (p) =>
-                    p.name === 'notifications'
-                        ? Promise.resolve({ state: Notification.permission })
-                        : _origPerms(p);
-                Object.defineProperty(navigator, 'plugins', { get: () => [
-                    { name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
-                    { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: '' },
-                    { name: 'Native Client', filename: 'internal-nacl-plugin', description: '' },
-                ] });
-                Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
-                Object.defineProperty(navigator, 'vendor', { get: () => 'Google Inc.' });
-                Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' });
-                Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 4 });
-            """)
-            page = await ctx.new_page()
-            await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-            try:
-                await page.wait_for_selector("main article .text-rich-text--article", timeout=8_000)
-            except Exception:
-                pass
-            html = await page.content()
+    req = urllib.request.Request(url, headers=_HEADERS)
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        html = resp.read().decode("utf-8", errors="replace")
 
-            body_text = extract_claude_body(html, url)
-            if not body_text:
-                _soup_fb = BeautifulSoup(html, "lxml")
-                for _sel in ("main article", '[class*="rich-text"]',
-                             '[class*="article-body"]', "main"):
-                    _el = _soup_fb.select_one(_sel)
-                    if _el:
-                        for _dead in _el.find_all(["script", "style", "nav", "button"]):
-                            _dead.decompose()
-                        _fb = _el.decode_contents().strip()
-                        if len(_fb) > 200:
-                            body_text = _fb
-                            break
-            if not body_text:
-                raise ValueError("Claude structured article content was not found; article skipped")
-        finally:
-            await browser.close()
+    body_text = extract_claude_body(html, url)
+    if not body_text:
+        soup_fb = BeautifulSoup(html, "lxml")
+        for sel in ("main article", '[class*="rich-text"]', '[class*="article-body"]', "main"):
+            el = soup_fb.select_one(sel)
+            if el:
+                for dead in el.find_all(["script", "style", "nav", "button"]):
+                    dead.decompose()
+                fb = el.decode_contents().strip()
+                if len(fb) > 200:
+                    body_text = fb
+                    break
+    if not body_text:
+        raise ValueError("Claude structured article content was not found; article skipped")
 
     soup = BeautifulSoup(html, "lxml")
 
@@ -115,7 +68,6 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
     )
     og_image = _meta(soup, "og:image") or _meta(soup, "twitter:image")
     cover_image = Image(url=og_image) if og_image else None
-    body_html = body_text
     images = _body_images(BeautifulSoup(f"<article>{body_text}</article>", "lxml"), url)
     tags = _extract_tags(soup)
 
@@ -126,7 +78,7 @@ async def extract(url: str, *, use_cache: bool = True) -> Article:
         published_at=published_at,
         summary=summary,
         cover_image=cover_image,
-        body_html=body_html,
+        body_html=body_text,
         body_text=body_text,
         images=images,
         tags=tags,
