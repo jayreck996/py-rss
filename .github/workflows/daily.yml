@@ -24,6 +24,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
+    env:
+      BASE_URL: https://jayreck996.github.io/py-rss
+      OPTIONAL_FEEDS: '["binance", "minecraft"]'
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +48,7 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install runner dependencies
+      - name: Install configuration dependencies
         run: pip install pyyaml -q
 
       - name: Check out feed configuration and XML
@@ -67,9 +71,17 @@ jobs:
         if: inputs.publish_existing != true
         run: playwright install chromium --with-deps
 
-      - name: Execute YML collection pipeline
+      - name: Run tests
         if: inputs.publish_existing != true
-        run: python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --sequence collect
+        run: python .github/scripts/test_pipeline.py
+
+      - name: Fetch fresh articles
+        if: inputs.publish_existing != true
+        run: python run_daily.py
+
+      - name: Publish updated XML
+        if: inputs.publish_existing != true
+        run: python .github/scripts/publish_xml.py
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -77,7 +89,7 @@ jobs:
           enablement: true
 
       - name: Prepare feed artifacts
-        run: python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --operation prepare_pages --only
+        run: python .github/scripts/prepare_pages.py
 
       - name: Upload feed artifact
         id: upload
@@ -92,7 +104,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
           ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
-        run: python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --operation deploy_pages --only
+        run: python .github/scripts/deploy_pages.py
 
       - name: Validate Pages deployment
-        run: python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --operation validate_pages --only
+        run: python .github/scripts/validate_pages.py
