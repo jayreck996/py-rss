@@ -1,0 +1,48 @@
+name: Test pipeline operations
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/scripts/**'
+      - '.github/workflows/daily.yml'
+      - '.github/workflows/test-pipeline.yml'
+      - 'tests/**'
+      - 'requirements.txt'
+  pull_request:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Mint read-only YML token
+        if: github.event_name != 'pull_request'
+        id: pipeline_token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.DATA_APP_ID }}
+          private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: YML
+          permission-contents: read
+      - name: Check out shared runner
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          repository: jayreck996/YML
+          ref: main
+          path: YML
+          token: ${{ steps.pipeline_token.outputs.token }}
+      - name: Validate live YML pipeline against local Python scripts
+        if: github.event_name != 'pull_request'
+        run: |
+          python .github/scripts/rss_config.py
+          python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --sequence daily --dry-run
+          python YML/.github/scripts/run_pipeline.py --pipeline YML/PY-RSS/YML.yml --sequence publish_existing --dry-run

@@ -36,7 +36,18 @@ VALID_STEP2_HANDLERS = {"generate_rss"}
 
 
 def load_configs() -> tuple[dict, dict, dict]:
-    paths = sorted(CONFIG_DIR.glob("*/YML.yml"))
+    directory = CONFIG_DIR
+    expected_xml = None
+    pipeline_path = CONFIG_DIR / "YML.yml"
+    if pipeline_path.is_file():
+        pipeline = yaml.safe_load(pipeline_path.read_text(encoding="utf-8"))
+        settings = pipeline["config"]
+        relative = PurePosixPath(settings.get("feeds_directory", "PY-RSS"))
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("config.feeds_directory must be relative to the YML checkout")
+        directory = Path("YML") / relative
+        expected_xml = settings["repositories"]["xml"]
+    paths = sorted(directory.glob("*/YML.yml"))
 
     if not paths:
         raise ValueError(f"No config files found in {CONFIG_DIR}/")
@@ -51,6 +62,8 @@ def load_configs() -> tuple[dict, dict, dict]:
 
         config = doc.get("config", {})
         xml = config.get("repositories", {}).get("xml", {})
+        if expected_xml is not None and xml != expected_xml:
+            raise ValueError(f"XML repository in {config_path} differs from the pipeline")
         if xml_config is None:
             xml_config = xml
         elif xml != xml_config:
