@@ -9,6 +9,7 @@ name: Test pipeline operations
     - .github/workflows/test-pipeline.yml
     - tests/**
     - requirements.txt
+    - .github/actions/**
   pull_request: null
   workflow_dispatch: {}
 permissions:
@@ -53,3 +54,8 @@ jobs:
     - name: Validate standalone feed configurations
       if: github.event_name != 'pull_request'
       run: python .github/scripts/rss_config.py
+    - name: Validate full lifecycle from independent feed YML
+      if: github.event_name != 'pull_request'
+      run: |
+        python .github/scripts/drive_feeds.py --mode daily --dry-run
+        python .github/scripts/drive_feeds.py --mode publish_existing --dry-run

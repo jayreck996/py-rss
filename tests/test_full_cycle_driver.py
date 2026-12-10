@@ -42,7 +42,7 @@ class FullCycleTests(unittest.TestCase):
                 {'id': 'deploy', 'script': '.github/scripts/deploy.py'},
                 {'id': 'validate', 'script': '.github/scripts/validate.py'}]}
         self.events = self.root / 'events'
-        self.environment = dict(os.environ, EVENTS=str(self.events), TEST_TOKEN='test-only')
+        self.environment = dict({k: v for k, v in os.environ.items() if k not in ('GITHUB_OUTPUT', 'GITHUB_STEP_SUMMARY')}, EVENTS=str(self.events), TEST_TOKEN='test-only')
         for source in ['openai', 'coinbase']:
             document = {'execution_version': 2, 'config': {
                 'repositories': {'xml': {'name': 'owner/XML', 'checkout_path': 'XML', 'token_env': 'TEST_TOKEN'}},
