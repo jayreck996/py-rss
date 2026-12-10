@@ -6,3 +6,4 @@ _site/
 data/
 /XML/
 /YML/
+.github/scripts/pages-artifact/node_modules/

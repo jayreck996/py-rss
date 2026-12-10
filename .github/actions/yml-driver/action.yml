@@ -1,0 +1,12 @@
+name: Run per-feed YML driver
+description: Hand the RSS lifecycle to Python with the existing GitHub Actions runtime context
+inputs:
+  mode:
+    description: daily, publish_existing, or artifact_test
+    required: true
+outputs:
+  page_url:
+    description: Deployed Pages URL
+runs:
+  using: node24
+  main: index.cjs
