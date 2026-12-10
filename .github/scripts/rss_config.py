@@ -15,7 +15,7 @@ except ImportError:
     import yaml
 
 
-CONFIG_DIR = Path(os.environ.get("RSS_CONFIG_DIR", "YML/PY-RSS"))
+CONFIG_DIR = Path(os.environ.get("RSS_CONFIG_DIR", "YML/.github/actions/PY-RSS"))
 SOURCE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
