@@ -17,18 +17,28 @@ permissions:
   id-token: write
 
 jobs:
-  fetch:
+  test:
+    if: ${{ inputs.publish_existing != true }}
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+    - run: pip install -r requirements.txt
+    - name: Run tests
+      run: python3 .github/scripts/test_pipeline.py
+
+  fetch-anthropic:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
       with:
         fetch-depth: 0
-
-    - name: Mint feed repository installation token
-      id: feed_token
+    - id: feed_token
       uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
       with:
         app-id: ${{ vars.DATA_APP_ID }}
@@ -36,81 +46,173 @@ jobs:
         owner: ${{ github.repository_owner }}
         repositories: YML,XML
         permission-contents: write
-
-    - name: Check out feed configuration
-      uses: actions/checkout@v4
+    - uses: actions/checkout@v4
       with:
         repository: jayreck996/YML
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-
-    - name: Load feed configuration
-      run: python3 .github/scripts/rss_config.py
-
-    - name: Check out XML
-      uses: actions/checkout@v4
+    - uses: jayreck996/YML/.github/actions/PY-RSS/ANTHROPIC@main
       with:
-        repository: ${{ env.xml_repository }}
-        ref: main
-        path: ${{ env.xml_checkout_path }}
-        fetch-depth: 0
         token: ${{ steps.feed_token.outputs.token }}
 
-    - uses: actions/setup-python@v5
-      if: ${{ inputs.publish_existing != true }}
+  fetch-openai:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
       with:
-        python-version: '3.12'
-        cache: pip
-
-    - name: Install dependencies
-      if: ${{ inputs.publish_existing != true }}
-      run: pip install -r requirements.txt
-
-    - name: Cache Playwright browsers
-      if: ${{ inputs.publish_existing != true }}
-      uses: actions/cache@v4
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
       with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ hashFiles('requirements.txt') }}
-
-    - name: Install Playwright Chromium
-      if: ${{ inputs.publish_existing != true }}
-      run: playwright install chromium --with-deps
-
-    - name: Run tests
-      if: ${{ inputs.publish_existing != true }}
-      run: python3 .github/scripts/test_pipeline.py
-
-    - name: Fetch articles and generate feeds
-      if: ${{ inputs.publish_existing != true }}
-      run: python3 run_daily.py
-
-    - name: Publish updated XML
-      if: ${{ inputs.publish_existing != true }}
-      run: python3 .github/scripts/publish_xml.py
-
-    - name: Configure GitHub Pages
-      uses: actions/configure-pages@v5
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
       with:
-        enablement: true
-
-    - name: Prepare feed artifacts
-      run: python3 .github/scripts/prepare_pages.py
-
-    - name: Upload feed artifact
-      id: upload
-      uses: actions/upload-pages-artifact@v3
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - uses: jayreck996/YML/.github/actions/PY-RSS/OPENAI@main
       with:
-        path: _site
-        name: github-pages-${{ github.run_attempt }}
+        token: ${{ steps.feed_token.outputs.token }}
 
-    - name: Deploy to Pages
-      id: deploy
-      run: python3 .github/scripts/deploy_pages.py
-      env:
-        GH_TOKEN: ${{ github.token }}
-        ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+  fetch-coinbase:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      with:
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
+      with:
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - uses: jayreck996/YML/.github/actions/PY-RSS/COINBASE@main
+      with:
+        token: ${{ steps.feed_token.outputs.token }}
 
-    - name: Validate deployment
-      run: python3 .github/scripts/validate_pages.py
+  fetch-nintendo:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      with:
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
+      with:
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - uses: jayreck996/YML/.github/actions/PY-RSS/NINTENDO@main
+      with:
+        token: ${{ steps.feed_token.outputs.token }}
+
+  fetch-binance:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      with:
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
+      with:
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - uses: jayreck996/YML/.github/actions/PY-RSS/BINANCE@main
+      with:
+        token: ${{ steps.feed_token.outputs.token }}
+
+  fetch-minecraft:
+    needs: test
+    if: ${{ inputs.publish_existing != true }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      with:
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
+      with:
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - uses: jayreck996/YML/.github/actions/PY-RSS/MINECRAFT@main
+      with:
+        token: ${{ steps.feed_token.outputs.token }}
+
+  deploy:
+    needs: [fetch-anthropic, fetch-openai, fetch-coinbase, fetch-nintendo, fetch-binance, fetch-minecraft]
+    if: ${{ always() && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.cycle.outputs.page_url }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - id: feed_token
+      uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+      with:
+        app-id: ${{ vars.DATA_APP_ID }}
+        private-key: ${{ secrets.DATA_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: YML,XML
+        permission-contents: write
+    - uses: actions/checkout@v4
+      with:
+        repository: jayreck996/YML
+        ref: main
+        path: YML
+        token: ${{ steps.feed_token.outputs.token }}
+    - id: cycle
+      uses: jayreck996/YML/.github/actions/PY-RSS/DEPLOY@main
+      with:
+        token: ${{ steps.feed_token.outputs.token }}
+        gh_token: ${{ github.token }}
