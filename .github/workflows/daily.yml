@@ -216,3 +216,4 @@ jobs:
       with:
         token: ${{ steps.feed_token.outputs.token }}
         gh_token: ${{ github.token }}
+        base_url: https://jayreck996.github.io/py-rss
