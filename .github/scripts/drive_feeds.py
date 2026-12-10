@@ -45,8 +45,8 @@ def load_driver(root):
                 raise ValueError('Feed enabled flags must be booleans')
             ids.add(step.get('id'))
         driver = document.get('driver')
-        if not isinstance(driver, dict) or not all(isinstance(driver.get(k), list) for k in ('before', 'after')):
-            raise ValueError(f'{path} must declare driver.before and driver.after')
+        if not isinstance(driver, dict) or not all(isinstance(driver.get(k), list) for k in ('read', 'write')):
+            raise ValueError(f'{path} must declare driver.read and driver.write')
         if common is None:
             common = driver
         elif driver != common:
@@ -62,7 +62,7 @@ def load_driver(root):
     if not documents:
         raise ValueError('No independent feed configurations were found')
     seen = set()
-    for step in [*common['before'], *common['after']]:
+    for step in [*common['read'], *common['write']]:
         if not isinstance(step.get('id'), str) or step['id'] in seen:
             raise ValueError('Lifecycle step IDs must be unique')
         seen.add(step['id'])
@@ -151,7 +151,7 @@ def drive(root, mode, environment, dry_run=False):
                 results.append({'id': step['id'], 'status': 'failed'})
                 raise
     try:
-        for step in lifecycle['before']:
+        for step in lifecycle['read']:
             run(step)
         if mode == 'daily' and not dry_run:
             # Existing feed code uses environment variables, just as before the handoff.
@@ -167,7 +167,7 @@ def drive(root, mode, environment, dry_run=False):
             finally:
                 os.environ.clear()
                 os.environ.update(previous)
-        for step in lifecycle['after']:
+        for step in lifecycle['write']:
             run(step)
     finally:
         if context.get('GITHUB_STEP_SUMMARY') and not dry_run:
