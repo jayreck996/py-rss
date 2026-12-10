@@ -32,10 +32,10 @@ class FullCycleTests(unittest.TestCase):
             if name == 'deploy': extra += 'assert os.environ["ARTIFACT_ID"] == "99"\n'
             (scripts / f'{name}.py').write_text('import os\nfrom pathlib import Path\n'+extra+
                 'with open(os.environ["EVENTS"], "a") as stream: stream.write(os.environ["STEP_ID"]+"\\n")\n')
-        self.lifecycle = {'before': [
+        self.lifecycle = {'read': [
             {'id': 'checkout', 'handler': 'checkout', 'repositories': ['xml']},
             {'id': 'test', 'script': '.github/scripts/test.py', 'modes': ['daily']}],
-            'after': [
+            'write': [
                 {'id': 'publish', 'script': '.github/scripts/publish.py', 'modes': ['daily'], 'git_repository': 'xml'},
                 {'id': 'prepare', 'script': '.github/scripts/prepare.py'},
                 {'id': 'upload', 'handler': 'upload_pages'},
@@ -89,7 +89,7 @@ class FullCycleTests(unittest.TestCase):
     def test_conflicting_aggregate_lifecycles_fail_before_any_checkout(self):
         path = self.root / 'YML/PY-RSS/openai/YML.yml'
         doc = yaml.safe_load(path.read_text())
-        doc['driver']['after'].reverse()
+        doc['driver']['write'].reverse()
         path.write_text(yaml.safe_dump(doc))
         with patch.object(drive_feeds, 'checkout_repository') as checkout:
             with self.assertRaisesRegex(ValueError, 'must agree'):
