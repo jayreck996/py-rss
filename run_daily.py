@@ -177,7 +177,12 @@ def _load_articles(data_dir: Path) -> list[dict]:
 def _anthropic_read_listing(listing_url: str) -> tuple[list, int]:
     req = urllib.request.Request(listing_url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as response:
-        return listing_resources(response.read().decode("utf-8"))
+        source = response.read().decode("utf-8")
+    try:
+        return listing_resources(source)
+    except ValueError:
+        print("[ANTHROPIC] Flight tree parse failed; falling back to category API", file=sys.stderr)
+        return _anthropic_read_page(1, listing_url)
 
 
 def _anthropic_read_page(page_number: int, listing_url: str) -> tuple[list, int]:
