@@ -52,7 +52,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/ANTHROPIC@main
+    - uses: ./YML/.github/actions/PY-RSS/ANTHROPIC
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -78,7 +78,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/OPENAI@main
+    - uses: ./YML/.github/actions/PY-RSS/OPENAI
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -104,7 +104,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/COINBASE@main
+    - uses: ./YML/.github/actions/PY-RSS/COINBASE
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -130,7 +130,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/NINTENDO@main
+    - uses: ./YML/.github/actions/PY-RSS/NINTENDO
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -156,7 +156,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/BINANCE@main
+    - uses: ./YML/.github/actions/PY-RSS/BINANCE
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -182,7 +182,7 @@ jobs:
         ref: main
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
-    - uses: jayreck996/YML/.github/actions/PY-RSS/MINECRAFT@main
+    - uses: ./YML/.github/actions/PY-RSS/MINECRAFT
       with:
         token: ${{ steps.feed_token.outputs.token }}
 
@@ -212,7 +212,7 @@ jobs:
         path: YML
         token: ${{ steps.feed_token.outputs.token }}
     - id: cycle
-      uses: jayreck996/YML/.github/actions/PY-RSS/DEPLOY@main
+      uses: ./YML/.github/actions/PY-RSS/DEPLOY
       with:
         token: ${{ steps.feed_token.outputs.token }}
         gh_token: ${{ github.token }}
