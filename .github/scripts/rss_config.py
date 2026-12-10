@@ -140,12 +140,15 @@ def load_outputs() -> dict[str, str]:
 def emit(outputs: dict[str, str]) -> None:
     github_output = os.environ.get("GITHUB_OUTPUT")
     github_env = os.environ.get("GITHUB_ENV")
-    for destination in (github_output, github_env):
-        if destination:
-            with open(destination, "a", encoding="utf-8") as handle:
-                for key, value in outputs.items():
-                    name = key if destination == github_output else key.upper()
-                    handle.write(f"{name}={value}\n")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as handle:
+            for key, value in outputs.items():
+                handle.write(f"{key}={value}\n")
+    if github_env:
+        with open(github_env, "a", encoding="utf-8") as handle:
+            for key, value in outputs.items():
+                handle.write(f"{key}={value}\n")           # lowercase for ${{ env.key }}
+                handle.write(f"{key.upper()}={value}\n")  # uppercase for shell and Python
     if not github_output:
         for key, value in outputs.items():
             print(f"{key}={value}")
