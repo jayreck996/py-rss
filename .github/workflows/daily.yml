@@ -1,3 +1,8 @@
+# py-rss owns: schedule, job topology, GitHub App token minting, YML checkout
+# YML repo owns: per-source execution logic (composite actions at .github/actions/PY-RSS/<SOURCE>/)
+#   each composite action runs rss_config.py → checks out XML → installs deps → fetches → publishes
+# Python scripts (run_daily.py, extractors, rss_config.py) live in py-rss and are called by YML actions
+# Feed config (listing URLs, channel metadata, output paths) lives in YML/PY-RSS/<SOURCE>/YML.yml
 name: Daily Aggregated Fetch
 'on':
   schedule:
