@@ -14,7 +14,11 @@ def api(path, payload=None, token=None):
         command.extend(['--method', 'POST', '--input', '-'])
     env = {**os.environ, 'GH_TOKEN': token} if token else None
     result = subprocess.run(command, input=json.dumps(payload) if payload is not None else None,
-                            capture_output=True, text=True, check=True, env=env)
+                            capture_output=True, text=True, env=env)
+    if result.returncode != 0:
+        import sys
+        print(f'API error for {path}:\n  stdout: {result.stdout[:500]}\n  stderr: {result.stderr[:500]}', file=sys.stderr)
+        result.check_returncode()
     return json.loads(result.stdout)
 
 
