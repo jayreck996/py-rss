@@ -3,10 +3,11 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / '.github/scripts'
 
@@ -67,39 +68,68 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(args[1].endswith('publish_xml.sh'))
         self.assertTrue(command.call_args.kwargs['check'])
 
-    def test_deployment_preserves_artifact_wait_oidc_and_page_output(self):
+    def test_deploy_pushes_site_to_gh_pages_and_outputs_url(self):
+        site_dir = self.root / '_site'
+        site_dir.mkdir()
+        (site_dir / 'openai.xml').write_text('<rss/>')
+        deploy_dir = Path('/tmp/gh-pages-deploy')
+        self.addCleanup(shutil.rmtree, deploy_dir, True)
+        output_file = self.root / 'outputs'
         environment = {
-            'GITHUB_REPOSITORY': 'owner/py-rss', 'GITHUB_RUN_ID': '12', 'GITHUB_SHA': 'abc123',
-            'ARTIFACT_NAME': 'github-pages-1', 'ARTIFACT_ID': '99',
-            'ACTIONS_ID_TOKEN_REQUEST_URL': 'https://example.invalid/oidc',
-            'ACTIONS_ID_TOKEN_REQUEST_TOKEN': 'test-request-token',
-            'GITHUB_OUTPUT': str(self.root / 'outputs'),
+            'PAGES_TOKEN': 'test-token',
+            'PAGES_REPOSITORY': 'owner/py-rss',
+            'SITE_DIR': str(site_dir),
+            'GITHUB_OUTPUT': str(output_file),
         }
-        responses = [
-            {'total_count': 0}, {'total_count': 1},
-            {'id': 'deployment-1', 'page_url': 'https://owner.github.io/py-rss/'},
-            {'status': 'queued'}, {'status': 'succeed'},
-        ]
-        with patch.object(deploy, 'api', side_effect=responses) as api, \
-             patch.object(deploy, 'urlopen') as network, patch.object(deploy.time, 'sleep'):
-            network.return_value.__enter__.return_value = io.BytesIO(b'{"value":"test-oidc"}')
-            deploy.deploy(environment)
-        payload = api.call_args_list[2].args[1]
-        self.assertEqual(payload, {'artifact_id': 99, 'pages_build_version': 'abc123', 'oidc_token': 'test-oidc'})
-        self.assertIn('page_url=https://owner.github.io/py-rss/', (self.root / 'outputs').read_text())
 
-    def test_failed_pages_deployment_stops(self):
+        all_calls = []
+
+        def fake_run(cmd, **kwargs):
+            all_calls.append(list(cmd))
+            result = MagicMock()
+            result.returncode = 1  # diff → changes detected
+            if cmd[1] == 'clone':
+                deploy_dir.mkdir(parents=True, exist_ok=True)
+                (deploy_dir / '.git').mkdir(exist_ok=True)
+            return result
+
+        with patch.object(deploy.subprocess, 'run', side_effect=fake_run):
+            deploy.deploy(environment)
+
+        subcmds = [c[1] if c[1] != '-C' else c[3] for c in all_calls]
+        self.assertIn('clone', subcmds)
+        self.assertIn('commit', subcmds)
+        self.assertIn('push', subcmds)
+        self.assertIn('page_url=https://owner.github.io/py-rss/', output_file.read_text())
+
+    def test_deploy_skips_commit_when_no_changes(self):
+        site_dir = self.root / '_site'
+        site_dir.mkdir()
+        deploy_dir = Path('/tmp/gh-pages-deploy')
+        self.addCleanup(shutil.rmtree, deploy_dir, True)
         environment = {
-            'GITHUB_REPOSITORY': 'owner/py-rss', 'GITHUB_RUN_ID': '1', 'GITHUB_SHA': 'abc',
-            'ARTIFACT_NAME': 'artifact', 'ARTIFACT_ID': '1',
-            'ACTIONS_ID_TOKEN_REQUEST_URL': 'https://example.invalid/oidc',
-            'ACTIONS_ID_TOKEN_REQUEST_TOKEN': 'test-token',
+            'PAGES_TOKEN': 'test-token',
+            'PAGES_REPOSITORY': 'owner/py-rss',
+            'SITE_DIR': str(site_dir),
         }
-        with patch.object(deploy, 'api', side_effect=[{'total_count': 1}, {'id': '1'}, {'status': 'deployment_failed'}]), \
-             patch.object(deploy, 'urlopen') as network:
-            network.return_value.__enter__.return_value = io.BytesIO(b'{"value":"test-oidc"}')
-            with self.assertRaisesRegex(RuntimeError, 'deployment_failed'):
-                deploy.deploy(environment)
+
+        all_calls = []
+
+        def fake_run(cmd, **kwargs):
+            all_calls.append(list(cmd))
+            result = MagicMock()
+            result.returncode = 0  # diff → no changes
+            if cmd[1] == 'clone':
+                deploy_dir.mkdir(parents=True, exist_ok=True)
+                (deploy_dir / '.git').mkdir(exist_ok=True)
+            return result
+
+        with patch.object(deploy.subprocess, 'run', side_effect=fake_run):
+            deploy.deploy(environment)
+
+        subcmds = [c[1] if c[1] != '-C' else c[3] for c in all_calls]
+        self.assertNotIn('commit', subcmds)
+        self.assertNotIn('push', subcmds)
 
     def test_validation_checks_exactly_the_published_manifest(self):
         manifest = self.root / 'manifest.json'
