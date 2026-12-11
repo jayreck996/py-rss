@@ -18,10 +18,11 @@ def api(path, payload=None):
 
 
 def deploy(environment):
-    repository = environment['GITHUB_REPOSITORY']
+    run_repository = environment['GITHUB_REPOSITORY']
+    pages_repository = environment.get('PAGES_REPOSITORY') or run_repository
     artifact_name = environment['ARTIFACT_NAME']
     for attempt in range(12):
-        result = api(f'repos/{repository}/actions/runs/{environment["GITHUB_RUN_ID"]}/artifacts?'
+        result = api(f'repos/{run_repository}/actions/runs/{environment["GITHUB_RUN_ID"]}/artifacts?'
                      + urlencode({'name': artifact_name}))
         if result['total_count'] == 1:
             break
@@ -32,7 +33,7 @@ def deploy(environment):
         'Authorization': f'bearer {environment["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}'})
     with urlopen(token_request, timeout=30) as response:
         oidc_token = json.load(response)['value']
-    deployment = api(f'repos/{repository}/pages/deployments', {
+    deployment = api(f'repos/{pages_repository}/pages/deployments', {
         'artifact_id': int(environment['ARTIFACT_ID']),
         'pages_build_version': environment['GITHUB_SHA'],
         'oidc_token': oidc_token,
@@ -41,7 +42,7 @@ def deploy(environment):
         with open(environment['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
             output.write(f'page_url={deployment["page_url"]}\n')
     for attempt in range(24):
-        status = api(f'repos/{repository}/pages/deployments/{deployment["id"]}')['status']
+        status = api(f'repos/{pages_repository}/pages/deployments/{deployment["id"]}')['status']
         if status == 'succeed':
             print(f'Pages deployed: {deployment["page_url"]}')
             return
