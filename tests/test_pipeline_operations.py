@@ -19,7 +19,7 @@ def load(name):
 
 
 prepare = load('prepare_pages')
-deploy = load('deploy_pages')
+deploy = load('WRITE')
 validate = load('validate_pages')
 publish = load('publish_xml')
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-import run_daily
+import READ as run_daily
 
 
 class FeedOutputTests(unittest.TestCase):

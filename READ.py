@@ -41,7 +41,7 @@ def configured_feed_path(source: str) -> Path:
     variable = f"{source.upper()}_FEED_PATH"
     value = os.environ.get(variable, "")
     if not value:
-        raise RuntimeError(f"{variable} is required; load YML/PY-RSS/<feed>/YML.yml first")
+        raise RuntimeError(f"{variable} is required; set it via action.yml input defaults in YML/.github/actions/PY-RSS/")
     return Path(value)
 
 
